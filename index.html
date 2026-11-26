@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nacimientos en Puebla</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta pública de consulta, sobria y precisa, como la mesa de gráficos de un buen diario
+   IDEA: azulejo de Talavera poblana: el mapa se colorea en los azules cobalto de la loza de Puebla
+   PICTURE: mapa coroplético de los 217 municipios, grande, con la ficha del municipio al lado
+   COLOUR and TYPE: blanco loza, cobalto #1b3a8a como dominante, ocre #c98a1b para el estado; Public Sans
+   LAYOUT: controles | mapa | ficha; abajo tabla de municipios y notas de método */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1420);--ink:light-dark(#141a2b,#e9edf6);--mute:light-dark(#5a6377,#a7b0c4);--line:light-dark(#e2e6ef,#273047);--card:light-dark(#f4f6fb,#161d2d);--cob:light-dark(#1b3a8a,#8fb0ff);--ocre:light-dark(#b07514,#e6b04a);--c0:light-dark(#e9eef9,#1b2540);--c1:light-dark(#bccbec,#24396e);--c2:light-dark(#809dd8,#3a5fb0);--c3:light-dark(#3f66b8,#6f93e0);--c4:light-dark(#1b3a8a,#b9cdfa);--edge:light-dark(#ffffff,#0f1420)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4vw,44px);font-weight:800;letter-spacing:-.01em}
+h2{font-size:24px;font-weight:800}
+h3{font-size:17px;font-weight:600}
+a{color:var(--cob)}
+.top{padding:22px max(4vw,16px) 14px;border-bottom:1px solid var(--line)}
+.top p{margin:8px 0 0;max-width:80ch;font-size:17px}
+.lead b{color:var(--cob)}
+.app{display:grid;grid-template-columns:270px minmax(0,1fr) 380px;gap:0;max-width:1500px;margin:0 auto}
+.ctrl{padding:18px 18px 24px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:16px}
+.ctrl label,.lbl{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+select,input[type=search],input[type=text]{width:100%;font:16px "Public Sans",system-ui,sans-serif;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+select:focus-visible,input:focus-visible,button:focus-visible,path:focus-visible{outline:3px solid var(--ocre);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;color:var(--ink);font:600 14px "Public Sans",system-ui,sans-serif;cursor:pointer;padding:0 6px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--cob);color:var(--bg)}
+.seg.off{opacity:.45;pointer-events:none}
+.yr{display:flex;align-items:center;gap:10px}
+.yr input{flex:1;accent-color:var(--cob);min-height:44px}
+.yr output{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums;width:3ch}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:400}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--cob)}
+.aviso{font-size:14px;background:var(--card);border-left:4px solid var(--ocre);padding:8px 10px;border-radius:0 8px 8px 0}
+.aviso:empty{display:none}
+.mapwrap{position:relative;padding:12px 12px 8px;display:flex;flex-direction:column}
+.maptitle{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;padding:6px 6px 0}
+.maptitle h2{font-size:20px}
+.maptitle span{color:var(--mute);font-size:14px}
+.mapbox{position:relative;flex:1;min-height:520px;touch-action:none}
+#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+#map.drag{cursor:grabbing}
+#map path{stroke:var(--edge);stroke-width:.8;vector-effect:non-scaling-stroke;transition:fill .25s}
+#map path:hover{stroke:var(--ink);stroke-width:1.5}
+#map path.sel{stroke:var(--ocre);stroke-width:3}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:800 20px "Public Sans",system-ui,sans-serif;cursor:pointer}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:7px 10px;border-radius:8px;font-size:14px;max-width:240px;opacity:0;transition:opacity .12s;z-index:3}
+.tip b{display:block}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 6px 4px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.leg i{display:inline-block;width:22px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid var(--line)}
+.ficha{padding:18px 20px 24px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.fhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.fhead button{min-height:36px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:600 13px "Public Sans",system-ui,sans-serif;padding:0 12px;cursor:pointer;white-space:nowrap}
+.big{font-size:clamp(38px,4vw,52px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--cob)}
+.unit{color:var(--mute);font-size:14px;margin-top:4px}
+.comp{font-size:14.5px;display:grid;gap:3px}
+.comp span{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--line);padding:2px 0}
+.comp b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;height:190px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:12px "Public Sans",system-ui,sans-serif;fill:var(--mute)}
+.keys{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
+.keys i{display:inline-block;width:14px;height:3px;vertical-align:4px;margin-right:5px}
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:13.5px}
+.bar .tr{grid-column:1/-1;height:8px;background:var(--card);border-radius:4px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--cob);border-radius:4px}
+.bar.ne .tr i{background:var(--mute)}
+.bar.hl .tr i{background:var(--ocre)}
+.bar b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.band{padding:28px max(4vw,16px);max-width:1500px;margin:0 auto}
+section+section{border-top:1px solid var(--line)}
+.tblhead{display:flex;gap:12px;flex-wrap:wrap;align-items:end;justify-content:space-between;margin-bottom:12px}
+.tblhead input{max-width:320px}
+.btn{min-height:44px;border-radius:999px;border:1px solid var(--cob);background:var(--cob);color:var(--bg);font:600 15px "Public Sans",system-ui,sans-serif;padding:0 18px;cursor:pointer}
+.scroll{overflow:auto}
+.tblbox{max-height:460px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left}
+th{position:sticky;top:0;background:var(--card);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--card)}
+tbody tr.sel{background:light-dark(#fff4dc,#2a2414)}
+.flag{color:var(--mute);font-size:12.5px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px 36px}
+.notes p,.notes li{font-size:15px;max-width:68ch;color:var(--ink)}
+.notes ul{padding-left:18px;margin:6px 0}
+.small{font-size:13.5px;color:var(--mute)}
+.loading{padding:60px 20px;text-align:center;color:var(--mute)}
+.perfil{background:var(--card);max-width:none}
+.perfil>.in{max-width:1500px;margin:0 auto}
+.phead{display:flex;flex-wrap:wrap;gap:16px 28px;justify-content:space-between;align-items:end;margin-bottom:18px}
+.phead p{margin:6px 0 0;max-width:70ch}
+.pctrl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+.pctrl>div{min-width:0}
+.pctrl select{width:auto;min-width:150px;background:var(--bg)}
+#pmun{min-width:260px;max-width:100%}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--bg);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:clamp(24px,2.6vw,32px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--cob)}
+.kpi span{font-size:13.5px;color:var(--mute)}
+.dest{background:var(--bg);border-left:4px solid var(--ocre);border-radius:0 12px 12px 0;padding:12px 16px;margin-bottom:16px}
+.dest h3{margin-bottom:6px}
+.dest ul{margin:0;padding-left:18px;columns:2 340px;column-gap:32px}
+.dest li{font-size:15px;margin:3px 0;break-inside:avoid}
+.ptbl{background:var(--bg);border-radius:12px}
+.ptbl table{font-size:15px}
+.ptbl th{background:var(--bg);cursor:default;border-bottom:2px solid var(--line)}
+.ptbl tbody tr.on{background:light-dark(#fff4dc,#2a2414)}
+.ptbl td.strip{width:34%;min-width:220px;padding-block:4px}
+.strip svg{display:block;width:100%;height:30px}
+.plegend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);padding:10px 12px 0}
+.plegend i{display:inline-block;vertical-align:-1px;margin-right:6px}
+.pchart{background:var(--bg);border-radius:12px;padding:14px 16px;margin-top:16px}
+.pchart .fig{height:230px}
+.vsub{display:block;font-size:12.5px;color:var(--mute)}
+@media(max-width:600px){.ptbl td.strip{padding:6px 10px!important;min-width:0;width:auto!important}.ptbl td.strip::before{float:none!important;display:block;margin:0!important;width:auto!important}#pmun{min-width:0;width:100%}.pctrl>div{flex:1 1 100%}.pctrl select{width:100%}}
+@media(max-width:1180px){.app{grid-template-columns:minmax(0,1fr) 360px}.ctrl{grid-column:1/-1;border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:start}}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}.ficha{border-left:0;border-top:1px solid var(--line)}.mapbox{min-height:440px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 8px}.mapbox{min-height:400px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px 3px calc(10.5em + 10px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:10em;margin-inline-start:-10.5em;font-weight:600;font-size:12.5px;color:var(--mute)}.stack td:first-child{padding-inline-start:10px;font-weight:600}.stack td:first-child::before{display:none}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){#map path{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Nacimientos en Puebla, 2015–2025</h1>
+  <p class="lead" id="lead">Cargando datos…</p>
+</header>
+
+<main class="app" id="app">
+  <aside class="ctrl" aria-label="Opciones de consulta">
+    <div>
+      <label for="ind">Qué mostrar</label>
+      <select id="ind">
+        <option value="pct">Porcentaje de nacimientos con una característica</option>
+        <option value="n">Número de nacimientos</option>
+        <option value="tbn">Tasa bruta de natalidad</option>
+        <option value="tgf">Tasa general de fecundidad (15–49)</option>
+        <option value="t1019">Tasa de fecundidad adolescente (10–19)</option>
+        <option value="t1519">Tasa de fecundidad adolescente (15–19)</option>
+        <option value="t1014">Tasa de fecundidad en niñas (10–14)</option>
+      </select>
+    </div>
+    <div id="varbox">
+      <label for="var">Variable</label>
+      <select id="var"></select>
+      <label for="cat" style="margin-top:10px">Característica</label>
+      <select id="cat"></select>
+    </div>
+    <div>
+      <span class="lbl" id="agelbl">Edad de la madre</span>
+      <div class="seg" id="age" role="group" aria-labelledby="agelbl">
+        <button type="button" data-v="all" aria-pressed="true">Todas</button>
+        <button type="button" data-v="ad" aria-pressed="false">10–19</button>
+        <button type="button" data-v="no" aria-pressed="false">20 y más</button>
+      </div>
+    </div>
+    <div>
+      <label for="yr">Año</label>
+      <div class="yr"><input type="range" id="yr" min="2015" max="2025" step="1" value="2025"><output id="yrout">2025</output></div>
+      <label class="chk"><input type="checkbox" id="tri"> Sumar los 3 años previos al elegido (cifras más estables en municipios pequeños)</label>
+    </div>
+    <div>
+      <label for="buscar">Buscar municipio</label>
+      <input type="search" id="buscar" list="lista" placeholder="Escribe un nombre">
+      <datalist id="lista"></datalist>
+    </div>
+    <p class="aviso" id="aviso"></p>
+  </aside>
+
+  <section class="mapwrap" aria-label="Mapa">
+    <div class="maptitle"><h2 id="mtitle">Mapa</h2><span id="msub"></span></div>
+    <div class="mapbox" id="mapbox">
+      <svg id="map" role="img" aria-label="Mapa de municipios de Puebla"></svg>
+      <div class="zoom"><button type="button" id="zin" aria-label="Acercar">+</button><button type="button" id="zout" aria-label="Alejar">−</button><button type="button" id="zre" aria-label="Ver todo el estado">⤢</button></div>
+      <div class="tip" id="tip" role="status"></div>
+    </div>
+    <div class="leg" id="leg"></div>
+  </section>
+
+  <aside class="ficha" aria-live="polite">
+    <div class="fhead"><div><h2 id="fnom">Puebla (estado)</h2><div class="unit" id="fsub"></div><a href="#perfil" id="fperfil" hidden style="font-size:14px;font-weight:600">Ver perfil completo del municipio ↓</a></div><button type="button" id="festado" hidden>Ver el estado</button></div>
+    <div><div class="big" id="fval">–</div><div class="unit" id="funit"></div></div>
+    <div class="comp" id="fcomp"></div>
+    <div>
+      <h3 id="ttitle">Evolución</h3>
+      <div class="fig" id="trend"><svg></svg></div>
+      <div class="keys" id="tkeys"></div>
+    </div>
+    <div>
+      <h3 id="btitle">Distribución</h3>
+      <div class="bars" id="bars" style="margin-top:8px"></div>
+    </div>
+  </aside>
+</main>
+
+<section class="band perfil" id="perfil" aria-labelledby="tperfil"><div class="in">
+  <div class="phead">
+    <div><h2 id="tperfil">Perfil municipal: un municipio frente al resto</h2>
+      <p class="small">Elige cualquiera de los 217 municipios para ver sus datos generales y cómo se compara con el resto del estado y con el municipio típico (la mediana).</p></div>
+    <div class="pctrl">
+      <div><label class="lbl" for="pmun">Municipio</label><select id="pmun"></select></div>
+      <div><label class="lbl" for="pyr">Año</label><select id="pyr"></select></div>
+      <label class="chk" style="max-width:220px"><input type="checkbox" id="ptri"> Sumar los 3 años previos al elegido</label>
+    </div>
+  </div>
+  <div class="kpis" id="pkpi"></div>
+  <div class="dest" id="pdest"></div>
+  <div class="ptbl">
+    <div class="plegend"><span><i style="width:9px;height:9px;border-radius:50%;background:var(--c2);opacity:.6"></i>Cada punto es un municipio</span><span><i style="width:12px;height:12px;border-radius:50%;background:var(--ocre)"></i>Municipio elegido</span><span><i style="width:2px;height:14px;background:var(--ink)"></i>Resto del estado</span><span><i style="width:2px;height:14px;border-left:2px dashed var(--mute)"></i>Mediana municipal</span><span>Clic en una fila para ver su evolución</span></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Indicador</th><th class="n">Municipio</th><th class="n">Resto del estado</th><th class="n">Mediana municipal</th><th>Entre los 217 municipios</th><th class="n">Lugar</th></tr></thead><tbody id="pbody"></tbody></table></div>
+  </div>
+  <div class="pchart"><h3 id="pctitle">Evolución</h3><div class="fig" id="ptrend"><svg></svg></div><div class="keys" id="pkeys"></div></div>
+</div></section>
+
+<section class="band" aria-labelledby="ttab">
+  <div class="tblhead">
+    <div><h2 id="ttab">Todos los municipios</h2><div class="small" id="tsub"></div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+      <input type="search" id="tfiltro" placeholder="Filtrar por nombre" aria-label="Filtrar municipios">
+      <button class="btn" type="button" id="copiar">Copiar tabla</button>
+    </div>
+  </div>
+  <div class="scroll tblbox"><table><thead><tr><th data-k="nom">Municipio</th><th class="n" data-k="v" id="thv">Valor</th><th class="n" data-k="base">Base</th><th class="n" data-k="ne">Sin dato</th><th class="n" data-k="rk">Lugar</th></tr></thead><tbody id="tbody"></tbody></table></div>
+</section>
+
+<section class="band" aria-labelledby="tnotas">
+  <h2 id="tnotas" style="margin-bottom:14px">Cómo leer estos datos</h2>
+  <div class="notes">
+    <div>
+      <h3>Fuentes</h3>
+      <ul>
+        <li><b>Nacimientos:</b> Subsistema de Información sobre Nacimientos (SINAC), Secretaría de Salud, datos abiertos 2015–2025. Se cuentan por <b>municipio de residencia de la madre</b>, no por el lugar del parto.</li>
+        <li><b>Población:</b> CONAPO, Reconstrucción y proyecciones de la población de los municipios de México 1990–2040.</li>
+        <li><b>Mapa:</b> INEGI, Marco Geoestadístico 2020 (217 municipios).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Indicadores</h3>
+      <ul>
+        <li><b>Porcentaje:</b> nacimientos con la característica entre los que tienen ese dato; los “sin dato” se reportan aparte.</li>
+        <li><b>Tasa bruta de natalidad:</b> nacimientos por cada 1,000 habitantes.</li>
+        <li><b>Tasa general de fecundidad:</b> nacimientos (de madres de cualquier edad) por cada 1,000 mujeres de 15 a 49 años.</li>
+        <li><b>Fecundidad adolescente:</b> nacimientos de madres de 10–19 años por cada 1,000 mujeres de 10–19. También se muestra el grupo 15–19, que es el estándar internacional, y el de niñas de 10–14.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Precauciones</h3>
+      <ul>
+        <li>Con pocos casos, un solo nacimiento cambia mucho una tasa o un porcentaje. Esos municipios se marcan con rayas; usa la suma de 3 años para verlos mejor.</li>
+        <li>Los catálogos cambiaron en 2020; las categorías se armonizaron para comparar 2015–2025. Algunas variables existen solo desde 2016, 2019 o 2021. El tiempo de traslado se muestra desde 2021, porque en 2020 solo se capturó en la mitad de los registros.</li>
+        <li>Seguridad social: al desaparecer el Seguro Popular (2020) muchas madres declararon “ninguna”; por eso “sin seguridad social” reúne ambas respuestas.</li>
+        <li id="nfuera"></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt0 = new Intl.NumberFormat('es-MX', {maximumFractionDigits: 0});
+const fmt1 = new Intl.NumberFormat('es-MX', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const fmt2 = new Intl.NumberFormat('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const NE = 'No especificado';
+
+const IND = {
+  pct:   {t: 'Porcentaje de nacimientos', u: '% de los nacimientos con dato', f: v => fmt1.format(v) + '%', age: true},
+  n:     {t: 'Nacimientos', u: 'nacimientos', f: v => fmt0.format(v), age: true},
+  tbn:   {t: 'Tasa bruta de natalidad', u: 'nacimientos por cada 1,000 habitantes', f: v => fmt1.format(v), num: 'tot', den: 'tot'},
+  tgf:   {t: 'Tasa general de fecundidad', u: 'nacimientos por cada 1,000 mujeres de 15 a 49 años', f: v => fmt1.format(v), num: 'tot', den: 'm1549'},
+  t1019: {t: 'Fecundidad adolescente (10–19)', u: 'nacimientos de madres de 10–19 por cada 1,000 mujeres de 10–19', f: v => fmt1.format(v), num: 'e1019', den: 'm1019'},
+  t1519: {t: 'Fecundidad adolescente (15–19)', u: 'nacimientos de madres de 15–19 por cada 1,000 mujeres de 15–19', f: v => fmt1.format(v), num: 'e1519', den: 'm1519'},
+  t1014: {t: 'Fecundidad en niñas de 10–14', u: 'nacimientos de madres de 10–14 por cada 1,000 niñas de 10–14', f: v => fmt2.format(v), num: 'e1014', den: 'm1014'},
+};
+const S = {ind: 'pct', v: 'edad', c: 1, age: 'all', y: 2025, tri: false, sel: -1, sort: 'v', dir: -1, filtro: ''};
+let C, P, G, M, Y0, N;
+
+Promise.all(['cubo', 'pob', 'mapa'].map(n => fetch('data/' + n + '.json').then(r => { if (!r.ok) throw new Error(n); return r.json(); })))
+  .then(([c, p, g]) => { C = c; P = p; G = g; init(); })
+  .catch(() => { $('lead').textContent = 'No se pudieron cargar los datos. Abre la página desde un servidor (no con doble clic en el archivo).'; });
+
+/* ---------------- cálculo ---------------- */
+const anios = () => S.tri ? [S.y - 2, S.y - 1, S.y].filter(a => a >= Y0) : [S.y];
+function cnt(vk, yi, ci, m, age) {           // m = índice de municipio, -1 = estado
+  const row = C.vars[vk].d[yi][ci];
+  const one = k => (age === 'ad' ? row[k] : age === 'no' ? row[M + k] : row[k] + row[M + k]);
+  if (m >= 0) return one(m);
+  let s = 0; for (let k = 0; k < M; k++) s += one(k); return s;
+}
+function births(m, yi, which, age) {         // which: tot | e1519 | e1014
+  const v = C.vars.edad, cats = which === 'e1519' ? [1] : which === 'e1014' ? [0] : which === 'e1019' ? [0, 1] : v.cats.map((_, i) => i);
+  return cats.reduce((s, ci) => s + cnt('edad', yi, ci, m, age), 0);
+}
+function pob(k, m, yi) {
+  if (k === 'm1019') return pob('m1014', m, yi) + pob('m1519', m, yi);
+  if (m >= 0) return P[k].mun[m][yi];
+  let s = 0; for (const r of P[k].mun) s += r[yi]; return s;
+}
+// valor del indicador para un municipio (o -1 estado, -2 nacional) en los años dados
+function val(m, ys, st = S) {
+  const yis = ys.map(a => a - Y0);
+  if (st.ind === 'pct') {
+    const v = C.vars[st.v]; const ne = v.cats.length - 1;
+    let num = 0, den = 0, nn = 0;
+    for (const yi of yis) for (let ci = 0; ci < v.cats.length; ci++) {
+      const x = cnt(st.v, yi, ci, m, st.age);
+      if (ci === ne) nn += x; else { den += x; if (ci === st.c) num += x; }
+    }
+    return {v: den ? num / den * 100 : null, base: den, ne: den + nn ? nn / (den + nn) * 100 : 0, few: den < 20, num};
+  }
+  if (st.ind === 'n') {
+    let n = 0; for (const yi of yis) n += births(m, yi, 'tot', st.age);
+    return {v: n, base: n, ne: 0, few: false, num: n};
+  }
+  const I = IND[st.ind]; let num = 0, den = 0;
+  for (const yi of yis) {
+    if (m === -2) { num += natNac(I.num, yi); den += natPob(I.den, yi); }
+    else { num += births(m, yi, I.num, 'all'); den += pob(I.den, m, yi); }
+  }
+  return {v: den ? num / den * 1000 : null, base: den, ne: 0, few: m >= 0 && num < 5, num};
+}
+const natNac = (k, yi) => k === 'e1019' ? C.meta.nacional.e1014[yi] + C.meta.nacional.e1519[yi] : C.meta.nacional[k][yi];
+const natPob = (k, yi) => k === 'm1019' ? P.m1014.nacional[yi] + P.m1519.nacional[yi] : P[k].nacional[yi];
+function disponible(st = S) {
+  if (st.ind !== 'pct') return Y0;
+  return C.vars[st.v].desde;
+}
+
+/* ---------------- interfaz ---------------- */
+function init() {
+  M = C.meta.munis.length + 1; Y0 = C.meta.anios[0]; N = C.meta.munis.length;
+  // variables por tema
+  const temas = {};
+  for (const [k, v] of Object.entries(C.vars)) (temas[v.tema] ||= []).push([k, v]);
+  $('var').innerHTML = Object.entries(temas).map(([t, vs]) =>
+    `<optgroup label="${esc(t)}">${vs.map(([k, v]) => `<option value="${esc(k)}">${esc(v.label)}${v.desde > Y0 ? ' (desde ' + v.desde + ')' : ''}</option>`).join('')}</optgroup>`).join('');
+  $('var').value = S.v; fillCats();
+  $('ind').value = S.ind; setYear(S.y); $('tri').checked = S.tri;
+  $('lista').innerHTML = C.meta.nombres.map(n => `<option value="${esc(n)}">`).join('');
+  $('nfuera').textContent = `${fmt0.format(C.meta.fuera_mapa)} nacimientos (${fmt1.format(C.meta.fuera_mapa / C.meta.n_total * 100)}%) tienen municipio no especificado: cuentan en el total estatal pero no en el mapa.`;
+  lead();
+  drawMap();
+  bind();
+  render();
+  perfilInit();
+  perfil();
+}
+function lead() {
+  const t = y => births(-1, y - Y0, 'tot', 'all');
+  const a = t(2015), b = t(2025);
+  const ad = y => (births(-1, y - Y0, 'e1519', 'all') + births(-1, y - Y0, 'e1014', 'all')) / t(y) * 100;
+  $('lead').innerHTML = `En 2025 se registraron <b>${fmt0.format(b)}</b> nacimientos de madres que viven en Puebla, <b>${fmt0.format((1 - b / a) * 100)}% menos</b> que en 2015. Las madres menores de 20 años pasaron de ${fmt1.format(ad(2015))}% a ${fmt1.format(ad(2025))}% del total. Elige un indicador y un municipio para consultar.`;
+}
+function fillCats() {
+  const v = C.vars[S.v];
+  $('cat').innerHTML = v.cats.slice(0, -1).map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('');
+  if (S.c >= v.cats.length - 1) S.c = 0;
+  $('cat').value = String(S.c);
+}
+function bind() {
+  $('ind').addEventListener('change', e => { S.ind = e.target.value; render(); });
+  $('var').addEventListener('change', e => { S.v = e.target.value; S.c = 0; fillCats(); if (S.y < C.vars[S.v].desde) setYear(2025); render(); });
+  $('cat').addEventListener('change', e => { S.c = +e.target.value; render(); });
+  $('age').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.age = b.dataset.v; render(); });
+  $('yr').addEventListener('input', e => { setYear(+e.target.value); render(); });
+  $('tri').addEventListener('change', e => { S.tri = e.target.checked; render(); });
+  $('buscar').addEventListener('change', e => {
+    const q = norm(e.target.value); const i = C.meta.nombres.findIndex(n => norm(n) === q);
+    if (i >= 0) { select(i); zoomTo(i); e.target.value = ''; }
+  });
+  $('festado').addEventListener('click', () => select(-1));
+  $('tfiltro').addEventListener('input', e => { S.filtro = norm(e.target.value); table(); });
+  document.querySelector('thead').addEventListener('click', e => {
+    const th = e.target.closest('th'); if (!th) return; const k = th.dataset.k;
+    if (S.sort === k) S.dir *= -1; else { S.sort = k; S.dir = k === 'nom' ? 1 : -1; }
+    table();
+  });
+  $('tbody').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr) { select(+tr.dataset.i); zoomTo(+tr.dataset.i); } });
+  $('copiar').addEventListener('click', copiar);
+}
+const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+function setYear(y) { S.y = y; $('yr').value = y; $('yrout').value = y; }
+function select(i) { S.sel = i; render(); if (i >= 0 && PI.length) { PS.m = i; perfil(); } }
+
+/* ---------------- mapa ---------------- */
+let vb, paths = [];
+function drawMap() {
+  const svg = $('map');
+  vb = {x: 0, y: 0, w: G.w, h: G.h};
+  svg.setAttribute('viewBox', `0 0 ${G.w} ${G.h}`);
+  svg.innerHTML = `<defs><pattern id="rayas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--card)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--mute)" stroke-width="2"/></pattern></defs><g id="g">${G.d.map((d, i) => `<path d="${d}" data-i="${i}" tabindex="-1"/>`).join('')}</g>`;
+  paths = [...svg.querySelectorAll('path')];
+  const tip = $('tip'), box = $('mapbox');
+  let drag = null, moved = false;
+  svg.addEventListener('pointermove', e => {
+    if (drag) {
+      const k = vb.w / svg.clientWidth; const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
+      if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
+      vb.x = drag.vx - dx; vb.y = drag.vy - dy; setVB(); return;
+    }
+    const p = e.target.closest('path');
+    if (!p) { tip.style.opacity = 0; return; }
+    const i = +p.dataset.i, r = cur[i];
+    tip.innerHTML = `<b>${esc(C.meta.nombres[i])}</b>${r && r.v != null ? esc(IND[S.ind].f(r.v)) + (r.few ? ' · pocos casos' : '') : 'Sin datos'}`;
+    const bb = box.getBoundingClientRect();
+    let x = e.clientX - bb.left + 14, y = e.clientY - bb.top + 14;
+    if (x > bb.width - 230) x -= 250; if (y > bb.height - 60) y -= 70;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.style.opacity = 1;
+  });
+  svg.addEventListener('pointerleave', () => { tip.style.opacity = 0; });
+  svg.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y}; moved = false; svg.setPointerCapture(e.pointerId); svg.classList.add('drag'); });
+  const end = e => {
+    if (!drag) return; svg.classList.remove('drag'); drag = null;
+    if (!moved) { const el = document.elementFromPoint(e.clientX, e.clientY); const p = el && el.closest && el.closest('#map path'); if (p) select(+p.dataset.i); }
+  };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', () => { drag = null; svg.classList.remove('drag'); });
+  svg.addEventListener('dblclick', e => { const pt = toSVG(e); zoom(0.6, pt.x, pt.y); });
+  $('zin').addEventListener('click', () => zoom(0.6)); $('zout').addEventListener('click', () => zoom(1 / 0.6));
+  $('zre').addEventListener('click', () => { vb = {x: 0, y: 0, w: G.w, h: G.h}; setVB(); });
+}
+function toSVG(e) { const r = $('map').getBoundingClientRect(); const s = Math.max(vb.w / r.width, vb.h / r.height); return {x: vb.x + (e.clientX - r.left - (r.width - vb.w / s) / 2) * s, y: vb.y + (e.clientY - r.top - (r.height - vb.h / s) / 2) * s}; }
+function zoom(f, cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2) {
+  const w = Math.min(G.w * 1.2, Math.max(40, vb.w * f)), h = w * G.h / G.w;
+  vb = {x: cx - (cx - vb.x) * w / vb.w, y: cy - (cy - vb.y) * h / vb.h, w, h}; setVB();
+}
+function zoomTo(i) { const w = G.w * 0.22, h = w * G.h / G.w; vb = {x: G.cx[i] - w / 2, y: G.cy[i] - h / 2, w, h}; setVB(); }
+function setVB() { $('map').setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+
+/* ---------------- render ---------------- */
+let cur = [], breaks = [];
+const COLS = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'];
+function cuantiles(vals) {
+  const s = vals.filter(v => v != null).sort((a, b) => a - b);
+  if (!s.length) return [];
+  const q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+  return [...new Set([q(.2), q(.4), q(.6), q(.8)])];
+}
+const PICK = {1: [2], 2: [0, 4], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4]};
+const color = v => { let k = 0; while (k < breaks.length && v >= breaks[k]) k++; return COLS[PICK[breaks.length + 1][k]]; };
+
+function render() {
+  const I = IND[S.ind], ys = anios(), desde = disponible();
+  const edadVar = S.ind === 'pct' && S.v === 'edad';      // filtrar por edad sobre la propia edad confunde
+  if (edadVar) S.age = 'all';
+  const ok = S.y >= desde;
+  $('varbox').hidden = S.ind !== 'pct';
+  $('age').classList.toggle('off', !I.age || edadVar);
+  for (const b of $('age').children) b.setAttribute('aria-pressed', String(b.dataset.v === S.age));
+  $('yr').min = desde;
+  const periodo = S.tri && ys.length > 1 ? `${ys[0]}–${ys[ys.length - 1]}` : String(S.y);
+  const edadTxt = !I.age || S.age === 'all' ? '' : S.age === 'ad' ? ' · madres de 10 a 19 años' : ' · madres de 20 años o más';
+  const v = C.vars[S.v];
+  $('aviso').textContent = !ok ? `“${v.label}” solo existe desde ${desde}.` :
+    (S.ind === 't1014' && !S.tri ? 'Hay muy pocos casos por municipio; activa la suma de 3 años.' : '');
+  $('mtitle').textContent = S.ind === 'pct' ? `${v.label}: ${v.cats[S.c]}` : I.t;
+  $('msub').textContent = periodo + edadTxt;
+
+  cur = C.meta.munis.map((_, i) => ok ? val(i, ys) : null);
+  breaks = cuantiles(cur.map(r => r && !r.few ? r.v : null));
+  paths.forEach((p, i) => {
+    const r = cur[i];
+    p.style.fill = !r || r.v == null ? 'var(--card)' : r.few ? 'url(#rayas)' : color(r.v);
+    p.classList.toggle('sel', i === S.sel);
+  });
+  // leyenda
+  const f = I.f, b = breaks, cls = [];
+  if (b.length) {
+    const pick = PICK[b.length + 1];
+    for (let k = 0; k <= b.length; k++) cls.push([COLS[pick[k]], k === 0 ? `menos de ${f(b[0])}` : k === b.length ? `${f(b[k - 1])} o más` : `${f(b[k - 1])} a ${f(b[k])}`]);
+  }
+  $('leg').innerHTML = cls.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('') +
+    `<span><i style="background:repeating-linear-gradient(45deg,var(--mute) 0 2px,var(--card) 2px 6px)"></i>Pocos casos</span>`;
+  ficha(ok);
+  table();
+}
+
+function ficha(ok) {
+  const I = IND[S.ind], ys = anios(), m = S.sel;
+  const nom = m >= 0 ? C.meta.nombres[m] : 'Puebla (estado)';
+  $('fnom').textContent = nom; $('festado').hidden = m < 0; $('fperfil').hidden = m < 0;
+  $('fsub').textContent = m >= 0 ? 'Municipio · clave ' + C.meta.munis[m] : 'Todos los municipios, incluido el no especificado';
+  const r = ok ? val(m, ys) : null;
+  $('fval').textContent = r && r.v != null ? I.f(r.v) : '–';
+  $('funit').textContent = I.u + (S.ind === 'pct' ? ' · ' + C.vars[S.v].cats[S.c].toLowerCase() : '');
+  const rows = [];
+  if (r) {
+    if (m >= 0) {
+      const est = val(-1, ys);
+      rows.push(['Puebla (estado)', est.v != null ? I.f(est.v) : '–']);
+      const valid = cur.map((x, i) => [x && !x.few ? x.v : null, i]).filter(x => x[0] != null).sort((a, b) => b[0] - a[0]);
+      const pos = valid.findIndex(x => x[1] === m);
+      rows.push(['Lugar (1 = valor más alto)', pos >= 0 ? `${pos + 1} de ${valid.length}` : 'sin lugar (pocos casos)']);
+    }
+    if (I.num) { const nac = val(-2, ys); rows.push(['México', nac.v != null ? I.f(nac.v) : '–']); }
+    if (S.ind === 'pct') { rows.push(['Nacimientos con dato' + (ys.length > 1 ? ` (${ys[0]}–${ys[ys.length - 1]})` : ''), fmt0.format(r.base)]); rows.push(['Sin dato', fmt1.format(r.ne) + '%']); }
+    else if (I.num) { rows.push(['Nacimientos' + (ys.length > 1 ? ` (${ys[0]}–${ys[ys.length - 1]})` : ''), fmt0.format(r.num)]); rows.push([I.den === 'tot' ? 'Población' : 'Mujeres en el grupo de edad', fmt0.format(r.base)]); }
+    if (r.few) rows.push(['Aviso', 'pocos casos: cifra inestable']);
+  }
+  $('fcomp').innerHTML = rows.map(([a, b]) => `<span>${esc(a)}<b>${esc(b)}</b></span>`).join('');
+  tendencia();
+  barras(ok);
+}
+
+function tendencia() {
+  const svg = $('trend').querySelector('svg'), I = IND[S.ind], m = S.sel;
+  const desde = disponible(), yrs = C.meta.anios.filter(a => a >= desde);
+  const serie = mm => yrs.map(a => val(mm, S.tri ? [a - 2, a - 1, a].filter(x => x >= Y0) : [a]).v);
+  const lines = [];
+  if (m >= 0) lines.push({n: C.meta.nombres[m], c: 'var(--cob)', s: serie(m), w: 2.5});
+  lines.push({n: 'Puebla (estado)', c: m >= 0 ? 'var(--ocre)' : 'var(--cob)', s: serie(-1), w: m >= 0 ? 2 : 2.5});
+  if (I.num) lines.push({n: 'México', c: 'var(--mute)', s: serie(-2), w: 1.5, dash: '4 4'});
+  if (S.ind === 'n' && m >= 0) lines.splice(1);   // conteos: el estado aplastaría la escala del municipio
+  $('ttitle').textContent = 'Evolución ' + (yrs[0] === yrs[yrs.length - 1] ? '' : `${yrs[0]}–${yrs[yrs.length - 1]}`);
+  $('tkeys').innerHTML = lines.map(l => `<span><i style="background:${l.c}"></i>${esc(l.n)}</span>`).join('');
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+    const L = 44, R = 10, T = 10, B = 24;
+    const all = lines.flatMap(l => l.s).filter(v => v != null);
+    if (!all.length || yrs.length < 2) { svg.innerHTML = ''; return; }
+    let lo = Math.min(...all), hi = Math.max(...all);
+    if (S.ind !== 'n') lo = Math.min(0, lo); if (hi === lo) hi = lo + 1;
+    const x = i => L + i * (W - L - R) / (yrs.length - 1), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const ticks = [lo, lo + (hi - lo) / 2, hi];
+    let s = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${esc(IND[S.ind].f(t).replace('%', ''))}</text>`).join('');
+    const step = W < 340 ? 3 : 2;
+    const last = yrs.length - 1;
+    s += yrs.map((a, i) => (i === last || (i % step === 0 && last - i >= step)) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === last ? 'end' : i === 0 ? 'start' : 'middle'}">${a}</text>` : '').join('');
+    for (const l of lines) {
+      const pts = l.s.map((v, i) => v == null ? null : `${x(i)},${y(v)}`);
+      const d = pts.reduce((acc, p) => p ? acc + (acc.endsWith(' ') || !acc ? 'M' : 'L') + p : acc + ' ', '');
+      s += `<path d="${d}" fill="none" stroke="${l.c}" stroke-width="${l.w}" ${l.dash ? `stroke-dasharray="${l.dash}"` : ''} stroke-linejoin="round"/>`;
+      const yi = yrs.indexOf(S.y); if (yi >= 0 && l.s[yi] != null) s += `<circle cx="${x(yi)}" cy="${y(l.s[yi])}" r="4" fill="${l.c}"/>`;
+    }
+    svg.innerHTML = s;
+  };
+  draw(); tendencia.draw = draw;
+}
+
+function barras(ok) {
+  const vk = S.ind === 'pct' ? S.v : 'edad', v = C.vars[vk], m = S.sel, ys = anios();
+  const age = IND[S.ind].age ? S.age : 'all';
+  $('btitle').textContent = v.label + (ys.length > 1 ? ` (${ys[0]}–${ys[ys.length - 1]})` : ` (${S.y})`);
+  if (!ok || S.y < v.desde) { $('bars').innerHTML = `<p class="small">Sin datos para este año.</p>`; return; }
+  const n = v.cats.map((_, ci) => ys.reduce((s, a) => s + cnt(vk, a - Y0, ci, m, age), 0));
+  const tot = n.reduce((a, b) => a + b, 0) || 1;
+  $('bars').innerHTML = v.cats.map((c, ci) => {
+    const p = n[ci] / tot * 100;
+    if (c === NE && !n[ci]) return '';
+    return `<div class="bar${c === NE ? ' ne' : ''}${vk === S.v && S.ind === 'pct' && ci === S.c ? ' hl' : ''}"><span>${esc(c)}</span><b>${fmt1.format(p)}% · ${fmt0.format(n[ci])}</b><div class="tr"><i style="width:${p.toFixed(2)}%"></i></div></div>`;
+  }).join('');
+}
+
+/* ---------------- tabla ---------------- */
+let filas = [];
+function table() {
+  const I = IND[S.ind];
+  const valid = cur.map((r, i) => [r && !r.few ? r.v : null, i]).filter(x => x[0] != null).sort((a, b) => b[0] - a[0]);
+  const rk = new Map(valid.map((x, k) => [x[1], k + 1]));
+  filas = C.meta.munis.map((_, i) => ({i, nom: C.meta.nombres[i], v: cur[i] ? cur[i].v : null, base: cur[i] ? cur[i].base : null, ne: cur[i] ? cur[i].ne : null, few: cur[i] && cur[i].few, rk: rk.get(i) ?? null}));
+  const k = S.sort, d = S.dir;
+  filas.sort((a, b) => k === 'nom' ? d * a.nom.localeCompare(b.nom, 'es') : ((a[k] ?? -Infinity) - (b[k] ?? -Infinity)) * d * (k === 'rk' ? -1 : 1));
+  $('thv').textContent = S.ind === 'pct' ? '%' : S.ind === 'n' ? 'Nacimientos' : 'Tasa';
+  document.querySelector('th[data-k=base]').textContent = S.ind === 'pct' ? 'Nacimientos con dato' : S.ind === 'n' ? '—' : (I.den === 'tot' ? 'Población' : 'Mujeres');
+  $('tsub').textContent = `${$('mtitle').textContent} · ${$('msub').textContent}. Clic en una fila para verla en el mapa.`;
+  $('tbody').innerHTML = filas.filter(f => !S.filtro || norm(f.nom).includes(S.filtro)).map(f =>
+    `<tr data-i="${f.i}"${f.i === S.sel ? ' class="sel"' : ''}><td>${esc(f.nom)}${f.few ? ' <span class="flag">pocos casos</span>' : ''}</td><td class="n">${f.v != null ? esc(I.f(f.v)) : '–'}</td><td class="n">${f.base != null && S.ind !== 'n' ? fmt0.format(f.base) : '—'}</td><td class="n">${S.ind === 'pct' && f.ne != null ? fmt1.format(f.ne) + '%' : '—'}</td><td class="n">${f.rk ?? '—'}</td></tr>`).join('');
+}
+async function copiar() {
+  const b = $('copiar');
+  const head = ['clave', 'municipio', $('thv').textContent, 'base', 'sin_dato_pct', 'lugar'].join('\t');
+  const txt = head + '\n' + filas.map(f => [C.meta.munis[f.i], f.nom, f.v != null ? f.v.toFixed(2) : '', f.base ?? '', f.ne != null ? f.ne.toFixed(1) : '', f.rk ?? ''].join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(txt); b.textContent = '¡Copiada! Pégala en Excel'; } catch (e) { b.textContent = 'No se pudo copiar'; }
+  setTimeout(() => b.textContent = 'Copiar tabla', 2200);
+}
+
+/* ---------------- perfil municipal ---------------- */
+const PS = {m: 0, y: 2025, tri: false, k: 2};
+let PI = [], PROWS = [];
+const mediana = a => { const v = a.filter(x => x != null).sort((x, y) => x - y); if (!v.length) return null; const h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
+const pYears = a => PS.tri ? [a - 2, a - 1, a].filter(x => x >= Y0) : [a];
+function perfilInit() {
+  const ci = (v, names) => names.map(n => C.vars[v].cats.indexOf(n)).filter(i => i >= 0);
+  PI = [
+    {t: 'Tasa bruta de natalidad', u: 'nacimientos por 1,000 habitantes', r: ['tot', 'tot']},
+    {t: 'Tasa general de fecundidad (15–49)', u: 'por 1,000 mujeres de 15–49', r: ['tot', 'm1549']},
+    {t: 'Fecundidad adolescente (10–19)', u: 'por 1,000 mujeres de 10–19', r: ['e1019', 'm1019']},
+    {t: 'Fecundidad adolescente (15–19)', u: 'por 1,000 mujeres de 15–19', r: ['e1519', 'm1519']},
+    {t: 'Fecundidad en niñas (10–14)', u: 'por 1,000 niñas de 10–14', r: ['e1014', 'm1014'], d: 2},
+    {t: 'Madres menores de 20 años', v: 'edad', c: ci('edad', ['10-14', '15-19'])},
+    {t: 'Madres sin secundaria completa', v: 'escol', c: ci('escol', ['Ninguna', 'Primaria incompleta', 'Primaria completa', 'Secundaria incompleta'])},
+    {t: 'Madres solteras', v: 'conyugal', c: ci('conyugal', ['Soltera'])},
+    {t: 'Madres hablantes de lengua indígena', v: 'lengua', c: ci('lengua', ['Sí'])},
+    {t: 'Madres sin seguridad social', v: 'ss', c: ci('ss', ['Sin seguridad social'])},
+    {t: 'Primera consulta prenatal en el primer trimestre', v: 'prenatal', c: ci('prenatal', ['Primer trimestre'])},
+    {t: '8 o más consultas prenatales', v: 'consult', c: ci('consult', ['8 o más'])},
+    {t: 'Cesáreas', v: 'resol', c: ci('resol', ['Cesárea'])},
+    {t: 'Partos fuera de su municipio', v: 'dondep', c: ci('dondep', ['En otro municipio de Puebla', 'En otro estado'])},
+    {t: 'Traslado de una hora o más para dar a luz', v: 'traslado', c: ci('traslado', ['1 a 2 horas', '2 horas o más'])},
+    {t: 'Nacimientos fuera de una unidad médica', v: 'lugar', c: ci('lugar', ['Hogar', 'Vía pública u otro lugar'])},
+    {t: 'Bajo peso al nacer (< 2,500 g)', v: 'peso', c: ci('peso', ['Sí'])},
+    {t: 'Prematuros (< 37 semanas)', v: 'prema', c: ci('prema', ['Sí'])},
+    {t: 'Padres menores de 20 años', v: 'padre', c: ci('padre', ['Menos de 20'])},
+  ];
+  for (const p of PI) {
+    p.desde = p.v ? C.vars[p.v].desde : Y0;
+    p.f = p.v ? (x => fmt1.format(x) + '%') : (x => (p.d === 2 ? fmt2 : fmt1).format(x));
+    if (!p.u) p.u = '% de los nacimientos con dato';
+  }
+  const orden = C.meta.nombres.map((n, i) => [n, i]).sort((a, b) => a[0].localeCompare(b[0], 'es'));
+  $('pmun').innerHTML = orden.map(([n, i]) => `<option value="${i}">${esc(n)}</option>`).join('');
+  $('pyr').innerHTML = C.meta.anios.slice().reverse().map(a => `<option value="${a}">${a}</option>`).join('');
+  PS.m = Math.max(0, C.meta.munis.indexOf('21114'));
+  $('pmun').addEventListener('change', e => select(+e.target.value));
+  $('pyr').addEventListener('change', e => { PS.y = +e.target.value; perfil(); });
+  $('ptri').addEventListener('change', e => { PS.tri = e.target.checked; perfil(); });
+  $('pbody').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && !tr.dataset.na) { PS.k = +tr.dataset.k; perfil(); } });
+}
+function piRaw(p, m, ys) {                      // m = municipio, -1 = estado
+  let num = 0, den = 0;
+  for (const a of ys) {
+    const yi = a - Y0;
+    if (p.r) { num += births(m, yi, p.r[0], 'all'); den += pob(p.r[1], m, yi); }
+    else {
+      const ne = C.vars[p.v].cats.length - 1;
+      for (let ci = 0; ci < ne; ci++) { const x = cnt(p.v, yi, ci, m, 'all'); den += x; if (p.c.includes(ci)) num += x; }
+    }
+  }
+  return {num, den};
+}
+function piVal(p, m, ys, resto) {
+  let r = piRaw(p, m, ys);
+  if (resto) { const e = piRaw(p, -1, ys); r = {num: e.num - r.num, den: e.den - r.den}; }
+  return {v: r.den > 0 ? r.num / r.den * (p.r ? 1000 : 100) : null, num: r.num, den: r.den, few: p.r ? r.num < 5 : r.den < 20};
+}
+function perfil() {
+  const m = PS.m, ys = pYears(PS.y), yi = PS.y - Y0, nom = C.meta.nombres[m];
+  $('pmun').value = String(m); $('pyr').value = String(PS.y);
+  const per = ys.length > 1 ? `${ys[0]}–${ys[ys.length - 1]}` : String(PS.y);
+  const nacs = i => ys.reduce((s, a) => s + births(i, a - Y0, 'tot', 'all'), 0);
+  const nac = nacs(m), nacE = nacs(-1), n15 = births(m, 0, 'tot', 'all'), nY = births(m, yi, 'tot', 'all');
+  const rkN = C.meta.munis.filter((_, i) => nacs(i) > nac).length + 1;
+  const cambio = n15 ? (nY / n15 - 1) * 100 : null;
+  const kp = [
+    [fmt0.format(pob('tot', m, yi)), `habitantes en ${PS.y}`],
+    [fmt0.format(pob('m1549', m, yi)), `mujeres de 15 a 49 años en ${PS.y}`],
+    [fmt0.format(nac), `nacimientos en ${per}`],
+    [cambio == null ? '–' : (cambio >= 0 ? '+' : '−') + fmt0.format(Math.abs(cambio)) + '%', `cambio en nacimientos, 2015 a ${PS.y}`],
+    [fmt1.format(nac / nacE * 100) + '%', 'de los nacimientos del estado'],
+    [`${rkN} de ${N}`, 'lugar por número de nacimientos'],
+  ];
+  $('pkpi').innerHTML = kp.map(([a, b]) => `<div class="kpi"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
+
+  PROWS = PI.map((p, k) => {
+    const yy = ys.filter(a => a >= p.desde);
+    if (!yy.length) return {p, k, na: true};
+    const all = C.meta.munis.map((_, i) => piVal(p, i, yy));
+    const me = all[m], rest = piVal(p, m, yy, true), med = mediana(all.map(x => x.v));
+    const valid = all.filter(x => x.v != null && !x.few);
+    const rank = me.v != null && !me.few ? valid.filter(x => x.v > me.v).length + 1 : null;
+    return {p, k, all, me, rest, med, rank, n: valid.length};
+  });
+  if (PROWS[PS.k].na) PS.k = 2;
+
+  // lo que destaca: 10 % más alto o más bajo entre municipios con datos suficientes
+  const dest = [];
+  for (const r of PROWS) {
+    if (r.na || !r.rank || r.n < 20) continue;
+    const t = Math.max(1, Math.round(r.n * 0.1));
+    if (r.rank <= t) dest.push(`<li><b>${esc(r.p.t)}:</b> ${esc(r.p.f(r.me.v))}, entre el 10% de municipios con el valor <b>más alto</b> (lugar ${r.rank} de ${r.n}).</li>`);
+    else if (r.rank > r.n - t) dest.push(`<li><b>${esc(r.p.t)}:</b> ${esc(r.p.f(r.me.v))}, entre el 10% de municipios con el valor <b>más bajo</b> (lugar ${r.rank} de ${r.n}).</li>`);
+  }
+  const pocos = PROWS.filter(r => !r.na && r.me.few).length;
+  $('pdest').innerHTML = `<h3>Lo que distingue a ${esc(nom)} en ${esc(per)}</h3>` + (dest.length ? `<ul>${dest.join('')}</ul>` :
+    `<p class="small" style="margin:0">No está entre el 10% más alto ni el 10% más bajo en ningún indicador.</p>`) +
+    (pocos ? `<p class="small" style="margin:8px 0 0">${pocos} indicador${pocos > 1 ? 'es tienen' : ' tiene'} pocos casos en este periodo y no se ordena${pocos > 1 ? 'n' : ''}; activa la suma de 3 años para compararlo${pocos > 1 ? 's' : ''}.</p>` : '');
+
+  $('pbody').innerHTML = PROWS.map(r => r.na
+    ? `<tr data-k="${r.k}" data-na="1"><td>${esc(r.p.t)}<span class="vsub">disponible desde ${r.p.desde}</span></td><td class="n" data-l="Municipio">–</td><td class="n" data-l="Resto del estado">–</td><td class="n" data-l="Mediana municipal">–</td><td class="strip"></td><td class="n" data-l="Lugar">–</td></tr>`
+    : `<tr data-k="${r.k}"${r.k === PS.k ? ' class="on"' : ''}><td>${esc(r.p.t)}<span class="vsub">${esc(r.p.u)}</span></td><td class="n" data-l="Municipio"><b>${r.me.v != null ? esc(r.p.f(r.me.v)) : '–'}</b>${r.me.few ? '<span class="vsub">pocos casos</span>' : ''}</td><td class="n" data-l="Resto del estado">${r.rest.v != null ? esc(r.p.f(r.rest.v)) : '–'}</td><td class="n" data-l="Mediana municipal">${r.med != null ? esc(r.p.f(r.med)) : '–'}</td><td class="strip" data-l="Entre los 217 municipios"><svg data-k="${r.k}" aria-hidden="true"></svg></td><td class="n" data-l="Lugar">${r.rank ? `${r.rank} de ${r.n}` : '–'}</td></tr>`).join('');
+  drawStrips();
+  ptrend();
+}
+function drawStrips() {
+  for (const svg of document.querySelectorAll('#pbody svg')) {
+    const r = PROWS[+svg.dataset.k], W = svg.clientWidth;
+    if (!W || !r || r.na) continue;
+    const vs = r.all.map(x => x.v).filter(v => v != null);
+    if (!vs.length) { svg.innerHTML = ''; continue; }
+    let lo = Math.min(...vs), hi = Math.max(...vs);
+    if (r.rest.v != null) { lo = Math.min(lo, r.rest.v); hi = Math.max(hi, r.rest.v); }
+    if (hi === lo) hi = lo + 1;
+    const x = v => (8 + (v - lo) / (hi - lo) * (W - 16)).toFixed(1);
+    let s = `<line x1="8" x2="${W - 8}" y1="15" y2="15" stroke="var(--line)"/>`;
+    r.all.forEach((d, i) => {
+      if (d.v == null || i === PS.m) return;
+      const y = 15 + ((i * 37) % 13) - 6;
+      s += d.few ? `<circle cx="${x(d.v)}" cy="${y}" r="2.6" fill="none" stroke="var(--c2)" stroke-opacity=".7"/>` : `<circle cx="${x(d.v)}" cy="${y}" r="2.6" fill="var(--c2)" fill-opacity=".55"/>`;
+    });
+    if (r.med != null) s += `<line x1="${x(r.med)}" x2="${x(r.med)}" y1="3" y2="27" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+    if (r.rest.v != null) s += `<line x1="${x(r.rest.v)}" x2="${x(r.rest.v)}" y1="2" y2="28" stroke="var(--ink)" stroke-width="2"/>`;
+    if (r.me.v != null) s += `<circle cx="${x(r.me.v)}" cy="15" r="6.5" fill="var(--ocre)" stroke="var(--bg)" stroke-width="2"/>`;
+    svg.innerHTML = s;
+  }
+}
+function ptrend() {
+  const r = PROWS[PS.k], p = r.p, m = PS.m, svg = $('ptrend').querySelector('svg');
+  const yrs = C.meta.anios.filter(a => a >= p.desde);
+  const ser = f => yrs.map(a => f(pYears(a).filter(x => x >= p.desde)));
+  const lines = [
+    {n: C.meta.nombres[m], c: 'var(--ocre)', w: 3, s: ser(ys => piVal(p, m, ys).v)},
+    {n: 'Resto del estado', c: 'var(--cob)', w: 2.5, s: ser(ys => piVal(p, m, ys, true).v)},
+    {n: 'Mediana municipal', c: 'var(--mute)', w: 1.5, dash: '4 4', s: ser(ys => mediana(C.meta.munis.map((_, i) => piVal(p, i, ys).v)))},
+  ];
+  $('pctitle').textContent = `${p.t}: ${C.meta.nombres[m]} frente al resto, ${yrs[0]}–${yrs[yrs.length - 1]}` + (PS.tri ? ' (sumas de 3 años)' : '');
+  $('pkeys').innerHTML = lines.map(l => `<span><i style="background:${l.c}"></i>${esc(l.n)}</span>`).join('');
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+    if (yrs.length < 2) { svg.innerHTML = `<text x="8" y="24">Solo hay un año disponible.</text>`; return; }
+    const L = 48, R = 12, T = 12, B = 26;
+    const all = lines.flatMap(l => l.s).filter(v => v != null);
+    if (!all.length) { svg.innerHTML = ''; return; }
+    let lo = Math.min(0, ...all), hi = Math.max(...all); if (hi === lo) hi = lo + 1;
+    const x = i => L + i * (W - L - R) / (yrs.length - 1), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    let s = [lo, (lo + hi) / 2, hi].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${esc(p.f(t).replace('%', ''))}</text>`).join('');
+    const step = W < 420 ? 3 : 1, last = yrs.length - 1;
+    s += yrs.map((a, i) => (i === last || (i % step === 0 && last - i >= step)) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === last ? 'end' : i === 0 ? 'start' : 'middle'}">${a}</text>` : '').join('');
+    for (const l of lines) {
+      let d = '', pen = false;
+      l.s.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); pen = true; });
+      s += `<path d="${d}" fill="none" stroke="${l.c}" stroke-width="${l.w}"${l.dash ? ` stroke-dasharray="${l.dash}"` : ''} stroke-linejoin="round"/>`;
+      const k = yrs.indexOf(PS.y); if (k >= 0 && l.s[k] != null) s += `<circle cx="${x(k)}" cy="${y(l.s[k])}" r="4" fill="${l.c}"/>`;
+    }
+    svg.innerHTML = s;
+  };
+  draw(); ptrend.draw = draw;
+}
+const ro2 = new ResizeObserver(() => { if (PROWS.length) { drawStrips(); ptrend.draw && ptrend.draw(); } });
+ro2.observe($('perfil'));
+const ro = new ResizeObserver(() => tendencia.draw && tendencia.draw());
+ro.observe($('trend'));
+}
+</script>
+</body>
+</html>
